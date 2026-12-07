@@ -1,0 +1,9 @@
+{
+  id: "mon-gdps",
+  name: "Nom du GDPS",
+  version: "2.2",
+  platform: "Android",
+  url: "https://ton-lien.example",
+  description: "Description du GDPS.",
+  image: "mon-gdps.png"
+}
