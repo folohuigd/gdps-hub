@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GDPS Hub — Annuaire communautaire</title>
+  <style>
+    :root {
+      --bg: #101323;
+      --panel: #1a1e34;
+      --panel2: #242a45;
+      --text: #f5f6ff;
+      --muted: #b7bdd3;
+      --accent: #8c70ff;
+      --accent2: #45d6bd;
+      --border: #343a59;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at top, #25234c, var(--bg) 55%);
+      color: var(--text);
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+
+    header, main, footer {
+      width: min(1050px, 92%);
+      margin: auto;
+    }
+
+    header { padding: 38px 0 20px; }
+
+    h1 { margin: 0; font-size: clamp(2rem, 5vw, 3.2rem); }
+    h2 { margin-top: 0; }
+    .subtitle, .muted { color: var(--muted); }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+      margin: 18px 0;
+    }
+
+    .controls, .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+
+    input, select, textarea, button {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      color: var(--text);
+      background: #11152a;
+      font: inherit;
+    }
+
+    textarea { min-height: 90px; resize: vertical; }
+    button { cursor: pointer; font-weight: 700; }
+    button:hover { filter: brightness(1.12); }
+    .primary { background: var(--accent); border: 0; }
+    .vote { background: var(--accent2); color: #10211f; border: 0; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+
+    .card h3 { margin: 0 0 8px; }
+    .tag {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 20px;
+      background: var(--panel2);
+      color: var(--muted);
+      font-size: .85rem;
+      margin: 0 5px 8px 0;
+    }
+
+    .card a { color: #c4b8ff; overflow-wrap: anywhere; }
+    .card .vote { margin-top: 12px; }
+    .status { min-height: 1.5em; color: var(--accent2); }
+    footer { padding: 20px 0 35px; color: var(--muted); font-size: .9rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>GDPS Hub</h1>
+    <p class="subtitle">Découvre des GDPS, propose le tien et vote pour ton préféré du mois.</p>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Explorer les GDPS</h2>
+      <div class="controls">
+        <input id="search" type="search" placeholder="Rechercher un GDPS…">
+        <select id="platform">
+          <option value="">Toutes les plateformes</option>
+          <option>Android</option>
+          <option>iOS</option>
+          <option>PC</option>
+          <option>Autre</option>
+        </select>
+        <select id="sort">
+          <option value="name">Trier par nom</option>
+          <option value="votes">Trier par votes du mois</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>🏆 GDPS du mois</h2>
+      <p id="monthlyWinner" class="muted">Aucun vote pour le moment.</p>
+      <p id="voteNotice" class="status" aria-live="polite"></p>
+    </section>
+
+    <section id="gdpsList" class="cards" aria-live="polite"></section>
+
+    <section class="panel">
+      <h2>Ajouter ton GDPS</h2>
+      <p class="muted">Ajoute les informations de ton serveur. Ne partage pas de mot de passe ni d’information privée.</p>
+      <form id="addForm">
+        <div class="form-grid">
+          <input name="name" required maxlength="60" placeholder="Nom du GDPS">
+          <input name="version" maxlength="30" placeholder="Version (facultatif)">
+          <select name="platform" required>
+            <option value="">Choisir une plateforme</option>
+            <option>Android</option>
+            <option>iOS</option>
+            <option>PC</option>
+            <option>Autre</option>
+          </select>
+          <input name="url" type="url" required placeholder="https://exemple.com">
+        </div>
+        <p><textarea name="description" maxlength="300" placeholder="Description (300 caractères maximum)"></textarea></p>
+        <button class="primary" type="submit">Proposer le GDPS</button>
+        <p id="formMessage" class="status" aria-live="polite"></p>
+      </form>
+    </section>
+  </main>
+
+  <footer>
+    Site communautaire non officiel. Vérifie les liens et les règles applicables avant de proposer un serveur.
+  </footer>
+
+  <script>
+    const STORAGE_KEY = "gdps-hub-demo-v1";
+    const VOTE_KEY = "gdps-hub-vote-month-v1";
+
+    const examples = [
+      {
+        id: "demo-1",
+        name: "GDPS Exemple",
+        version: "2.2",
+        platform: "Android",
+        url: "https://example.com",
+        description: "Exemple de fiche. Remplace ces informations par celles de ton GDPS."
+      },
+      {
+        id: "demo-2",
+        name: "Creative GDPS",
+        version: "2.1",
+        platform: "PC",
+        url: "https://example.org",
+        description: "Un deuxième exemple pour montrer comment les fiches apparaissent."
+      }
+    ];
+
+    function loadList() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        return Array.isArray(saved) ? saved : examples;
+      } catch {
+        return examples;
+      }
+    }
+
+    let gdpsList = loadList();
+
+    function saveList() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(gdpsList));
+    }
+
+    function monthKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    }
+
+    function loadVotes() {
+      try {
+        const votes = JSON.parse(localStorage.getItem(VOTE_KEY));
+        return votes && typeof votes === "object" ? votes : {};
+      } catch {
+        return {};
+      }
+    }
+
+    let votes = loadVotes();
+
+    function votesFor(id) {
+      return (votes[monthKey()] || []).filter(vote => vote === id).length;
+    }
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;",
+        '"': "&quot;", "'": "&#039;"
+      })[char]);
+    }
+
+    function safeURL(value) {
+      try {
+        const url = new URL(value);
+        return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+      } catch {
+        return "";
+      }
+    }
+
+    function render() {
+      const search = document.querySelector("#search").value.trim().toLowerCase();
+      const platform = document.querySelector("#platform").value;
+      const sort = document.querySelector("#sort").value;
+
+      let visible = gdpsList.filter(gdps =>
+        (!platform || gdps.platform === platform) &&
+        (!search || `${gdps.name} ${gdps.description}`.toLowerCase().includes(search))
+      );
+
+      visible.sort((a, b) => sort === "votes"
+        ? votesFor(b.id) - votesFor(a.id)
+        : a.name.localeCompare(b.name)
+      );
+
+      const alreadyVoted = localStorage.getItem(`gdps-voted-${monthKey()}`);
+      document.querySelector("#gdpsList").innerHTML = visible.map(gdps => {
+        const url = safeURL(gdps.url);
+        return `
+          <article class="card">
+            <h3>${escapeHTML(gdps.name)}</h3>
+            <span class="tag">${escapeHTML(gdps.platform)}</span>
+            ${gdps.version ? `<span class="tag">Version ${escapeHTML(gdps.version)}</span>` : ""}
+            <p>${escapeHTML(gdps.description || "Aucune description.")}</p>
+            <p class="muted">Votes ce mois-ci : <strong>${votesFor(gdps.id)}</strong></p>
+            ${url ? `<p><a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer">Visiter le site</a></p>` : ""}
+            <button class="vote" data-vote="${escapeHTML(gdps.id)}" ${alreadyVoted ? "disabled" : ""}>
+              ${alreadyVoted ? "Vote déjà utilisé ce mois-ci" : "Voter pour ce GDPS"}
+            </button>
+          </article>`;
+      }).join("") || `<p class="muted">Aucun GDPS trouvé.</p>`;
+
+      document.querySelector("#monthlyWinner").textContent = getWinner();
+    }
+
+    function getWinner() {
+      if (!gdpsList.length) return "Aucun GDPS proposé pour le moment.";
+      const ranked = [...gdpsList].sort((a, b) => votesFor(b.id) - votesFor(a.id));
+      const total = votesFor(ranked[0].id);
+      return total
+        ? `${ranked[0].name} — ${total} vote${total > 1 ? "s" : ""} ce mois-ci`
+        : "Aucun vote pour le moment.";
+    }
+
+    document.querySelector("#gdpsList").addEventListener("click", event => {
+      const button = event.target.closest("[data-vote]");
+      if (!button) return;
+
+      const voteMarker = `gdps-voted-${monthKey()}`;
+      if (localStorage.getItem(voteMarker)) {
+        document.querySelector("#voteNotice").textContent = "Tu as déjà voté ce mois-ci sur ce navigateur.";
+        return;
+      }
+
+      votes[monthKey()] ||= [];
+      votes[monthKey()].push(button.dataset.vote);
+      localStorage.setItem(VOTE_KEY, JSON.stringify(votes));
+      localStorage.setItem(voteMarker, "yes");
+      document.querySelector("#voteNotice").textContent = "Vote enregistré sur ce navigateur. Merci !";
+      render();
+    });
+
+    document.querySelector("#addForm").addEventListener("submit", event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const data = new FormData(form);
+      const url = safeURL(data.get("url"));
+
+      if (!url) {
+        document.querySelector("#formMessage").textContent = "Entre un lien commençant par https:// ou http://.";
+        return;
+      }
+
+      gdpsList.push({
+        id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()),
+        name: String(data.get("name")).trim(),
+        version: String(data.get("version")).trim(),
+        platform: String(data.get("platform")),
+        url,
+        description: String(data.get("description")).trim()
+      });
+
+      saveList();
+      form.reset();
+      document.querySelector("#formMessage").textContent = "GDPS ajouté à cette liste locale.";
+      render();
+    });
+
+    document.querySelector("#search").addEventListener("input", render);
+    document.querySelector("#platform").addEventListener("change", render);
+    document.querySelector("#sort").addEventListener("change", render);
+
+    render();
+  </script>
+</body>
+  </html>
